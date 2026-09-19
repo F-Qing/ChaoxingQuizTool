@@ -1,0 +1,16 @@
+# 个人敏感配置——绝不入库
+ai_config.json
+browser_profile/
+
+# 本地历史版本目录与整理出来的题库数据（含真实 Key / 第三方内容，绝不入库）
+1.8.0/
+*.txt
+!requirements.txt
+
+# Python / 构建产物
+__pycache__/
+*.pyc
+build_tmp/
+dist/
+output_exe/
+*.spec

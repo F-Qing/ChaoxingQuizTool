@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<!-- 结构照真实解析页还原：选项是普通 li，答案区是独立的 colorDeep / colorGreen 节点 -->
+
+<!-- 1) 答案区里“字母节点 + 选项原文节点”，并且额外混进一个包着整组选项的色块
+            （复现线上第 2 题：我的答案 = “color=black(body}B. body:…D. {body;color:black}；B；body:color=black;”） -->
+<div class="questionLi">
+  <div class="stem"><p>单项选择题（2分）下列( )是定义样式表的正确格式</p></div>
+  <ul>
+    <li>A. {body:color=black(body}</li>
+    <li>B. body:color=black</li>
+    <li>C. body {color: black}</li>
+    <li>D. {body;color:black}</li>
+  </ul>
+  <span class="colorDeep">我的答案：A. {body:color=black(body}B. body:color=blackC. body {color: black}D. {body;color:black}</span>
+  <span class="colorDeep">B</span><span class="colorDeep">body:color=black;</span>
+  <span class="colorGreen">C</span><span class="colorGreen">body {color: black};</span>
+</div>
+
+<!-- 2) 最常见的污染写法：一个色块里 “字母；选项原文;” -->
+<div class="questionLi">
+  <div class="stem"><p>【单选题】(2分) CSS是( )的缩写</p></div>
+  <ul>
+    <li>A. Colorful Style Sheets</li>
+    <li>B. Computer Style Sheets</li>
+    <li>C. Cascading Style Sheets</li>
+    <li>D. Creative Style Sheets</li>
+  </ul>
+  <span class="colorDeep">我的答案：C；Cascading Style Sheets;</span>
+  <span class="colorGreen">正确答案：C；Cascading Style Sheets;</span>
+</div>
+
+<!-- 3) 多选题：多个字母色块 + 全角字母 -->
+<div class="questionLi">
+  <div class="stem"><p>多项选择题（4分）以下属于块级元素的有</p></div>
+  <ul>
+    <li>A. div</li>
+    <li>B. span</li>
+    <li>C. p</li>
+    <li>D. em</li>
+  </ul>
+  <span class="colorDeep">A</span><span class="colorDeep">C</span>
+  <span class="colorGreen">Ａ</span><span class="colorGreen">Ｃ</span><span class="colorGreen">Ｄ</span>
+</div>
+
+<!-- 4) 判断题：答案是文字，不能归一成字母 -->
+<div class="questionLi">
+  <div class="stem"><p>判断题（1分）padding 会撑开边框</p></div>
+  <ul>
+    <li>A. 对</li>
+    <li>B. 错</li>
+  </ul>
+  <span class="colorGreen">对</span>
+</div>
+
+<!-- 5) 填空题：文字答案原样保留 -->
+<div class="questionLi">
+  <div class="stem"><p>填空题（2分）CSS 的中文全称是____。</p></div>
+  <span class="colorGreen">层叠样式表</span>
+</div>
+
+<!-- 6) 未作答答题页：只有题干和选项 -->
+<div class="questionLi" typeName="单选题">
+  <div class="mark_name">单选题（2分）表示内嵌样式的元素是</div>
+  <ul>
+    <li>A. &lt;style&gt;</li>
+    <li>B. &lt;css&gt;</li>
+    <li>C. &lt;script&gt;</li>
+  </ul>
+</div>
+
+<!-- 7) 填空题两个空：答案在两个色块里，导出要用中文分号分隔 -->
+<div class="questionLi">
+  <div class="stem"><p>填空题（2分）HTML 的中文全称是____，缩写是____。</p></div>
+  <span class="colorGreen">超文本标记语言</span><span class="colorGreen">HTML</span>
+</div>
+
+<!-- 8) 页面上没有任何题型标注：题型只能保留“未知题型”，不许瞎猜 -->
+<div class="questionLi">
+  <div class="stem"><p>简述层叠样式表的三个优点。</p></div>
+  <span class="colorGreen">便于样式复用；结构与表现分离；便于批量修改</span>
+</div>
+</body>
+</html>
