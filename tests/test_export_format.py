@@ -7,7 +7,8 @@
   选项：
     A. …
   正确答案：…
-并且：只调整结构、不改原文、不编造答案、不增删题目。
+并且：只调整结构、不改原文、不编造答案、不增删题目；
+      页面上读不到答案时“正确答案：”后面直接留空（不写任何占位文字）。
 """
 import io
 import os
@@ -80,8 +81,8 @@ for i, block in enumerate(blocks, 1):
     if qtype == "判断题":
         check(contents == ["正确", "错误"],
               "判断题选项必须写成 A. 正确 / B. 错误，实际 %r" % contents)
-    check(tail[0].startswith("正确答案：") and len(tail[0]) > len("正确答案："),
-          "第 %d 题正确答案为空" % i)
+    check(tail[0].startswith("正确答案："),
+          "第 %d 题正确答案行不以“正确答案：”开头" % i)
     answer = tail[0][len("正确答案："):]
     if qtype == "单选题":
         check(re.fullmatch(r"[A-H]", answer) or answer == m._NO_ANSWER_TEXT,
@@ -89,26 +90,31 @@ for i, block in enumerate(blocks, 1):
     elif qtype == "多选题":
         check(re.fullmatch(r"[A-H]{2,}", answer) or answer == m._NO_ANSWER_TEXT,
               "多选题答案要字母连写：%r" % answer)
-        check(list(answer) == sorted(answer) and len(set(answer)) == len(answer),
+        check(not answer or (list(answer) == sorted(answer)
+                             and len(set(answer)) == len(answer)),
               "多选题字母要升序不重复：%r" % answer)
     elif qtype == "判断题":
         check(answer in ("A", "B") or answer == m._NO_ANSWER_TEXT,
               "判断题答案要写成 A/B：%r" % answer)
     elif qtype == "填空题":
-        check(m._NO_ANSWER_TEXT not in answer or "；" not in answer,
-              "填空题无答案时不该带分隔符：%r" % answer)
+        # 留空（无答案）或正常的多空答案（用「；」分隔）都可以，不能是半拉子写法
+        check(answer == m._NO_ANSWER_TEXT or bool(answer.strip()),
+              "填空题答案既不是留空也不是有效答案：%r" % answer)
     parsed_back.append({"type": qtype, "stem": lines[1][len("题目："):],
                         "options": contents, "correct": answer})
 print("OK 2 %d 道题结构、编号、选项字母、答案写法全部合规" % len(blocks))
 
-# ---------- 3) 没答案的题不编造 ----------
-no_answer = [b["correct"] for b in parsed_back
-             if b["correct"] == m._NO_ANSWER_TEXT]
+# ---------- 3) 没答案的题不编造：正确答案行直接留空 ----------
+no_answer = [b["correct"] for b in parsed_back if not b["correct"]]
 blank_in_source = [q for q in questions if not q["correct"]]
 check(len(no_answer) == len(blank_in_source),
-      "无答案的题被编造了答案：%d vs %d" % (len(no_answer), len(blank_in_source)))
-print("OK 3 %d 道页面无答案的题原样标“%s”，没有编造"
-      % (len(no_answer), m._NO_ANSWER_TEXT))
+      "无答案的题数对不上：%d vs %d" % (len(no_answer), len(blank_in_source)))
+check(all(b["correct"] == m._NO_ANSWER_TEXT for b in parsed_back
+          if not b["correct"]),
+      "无答案的题没有留空（出现了占位文字）")
+check("（页面无答案）" not in exported, "导出里还有“（页面无答案）”占位文字")
+print("OK 3 %d 道页面无答案的题“正确答案：”后面直接留空，没有编造、没有占位文字"
+      % len(no_answer))
 
 # ---------- 4) 原文文字没被改动 ----------
 for src, out in zip(questions, parsed_back):
