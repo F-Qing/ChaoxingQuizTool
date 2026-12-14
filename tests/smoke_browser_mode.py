@@ -94,7 +94,7 @@ try:
         emit=lambda kind, text: emitted.append((kind, text)))
 finally:
     m.fetch_html = _real_fetch
-assert len(qs) == 8, len(qs)
+assert len(qs) == 12, len(qs)
 blob = "\n".join(t for _k, t in emitted) + hit_url + hit_label
 assert "super-secret-cookie-value" not in blob, "Cookie 泄漏到日志/返回值里了"
 assert "SESSIONID=" not in blob

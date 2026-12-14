@@ -39,9 +39,9 @@ def check(cond, msg):
         sys.exit(1)
 
 
-# ---------- 1) 题数不增删（fixture 里 8 个 questionLi） ----------
+# ---------- 1) 题数不增删（fixture 里 12 个 questionLi） ----------
 count_in_html = len(re.findall(r'class="questionLi"', RAW))
-check(count_in_html == 8, "fixture 容器数变了：%d" % count_in_html)
+check(count_in_html == 12, "fixture 容器数变了：%d" % count_in_html)
 check(len(questions) == count_in_html,
       "解析题数 %d != 页面题目数 %d" % (len(questions), count_in_html))
 blocks = [b for b in exported.strip().split("\n\n") if b.strip()]

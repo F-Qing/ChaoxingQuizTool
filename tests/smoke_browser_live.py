@@ -59,7 +59,7 @@ for q in qs:
     print("   [%s] %s | 我的答案=%r 正确答案=%r 选项%d"
           % (q["type"], q["stem"][:28], q["my_answer"], q["correct"],
              len(q["options"])))
-assert len(qs) == 8, "浏览器渲染后的 DOM 应能解析出 8 题，实际 %d" % len(qs)
+assert len(qs) == 12, "浏览器渲染后的 DOM 应能解析出 12 题，实际 %d" % len(qs)
 
 if KEEP:
     print("\n窗口保留 15 秒，可以看一下…")

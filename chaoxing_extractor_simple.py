@@ -62,7 +62,7 @@ except ImportError:
     requests = None
 
 LOGIN_URL = "https://i.chaoxing.com"
-VERSION = "1.9.3"  # 版本号：每次发布新功能或修复后 +1，用户可在窗口标题看到
+VERSION = "1.9.4"  # 版本号：每次发布新功能或修复后 +1，用户可在窗口标题看到
 
 # ---------------------------------------------------------------------
 # 1. 轻量 HTML 树（纯标准库）
@@ -261,6 +261,20 @@ _RIGHT_ANSWER_LABEL_RE = re.compile(
     r"(?:正确答案|参考答案|正确选项|正确答案解析)\s*[:：]\s*([^\n]{0,300})",
     re.S)
 
+# 填空题的答案常被排成“正确答案：/ 第一空：xxx  第二空：yyy”，
+# 标签和答案可能分散在不同节点里，而且不一定带 colorGreen 类。
+_RIGHT_ANSWER_SECTION_RE = re.compile(
+    r"(?:【\s*(?:正确答案|参考答案)\s*】|"
+    r"(?:正确答案|参考答案|正确选项)\s*[：:])")
+_ANSWER_SECTION_END_RE = re.compile(
+    r"^\s*(?:【\s*(?:答案|试题)?解析\s*】|"
+    r"(?:答案|试题)?解析\s*[：:]|"
+    r"我的答案\s*[：:]|我的作答\s*[：:])", re.M)
+_BLANK_LABEL_RE = re.compile(
+    r"第\s*([0-9]+|[一二三四五六七八九十两〇零]+)\s*空\s*[：:]")
+_BLANK_NUMERALS = {"〇": 0, "零": 0, "一": 1, "二": 2, "两": 2, "三": 3,
+                   "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+
 _FW_LETTERS = str.maketrans("ＡＢＣＤＥＦＧＨａｂｃｄｅｆｇｈ",
                             "ABCDEFGHabcdefgh")
 
@@ -399,6 +413,52 @@ def _normalize_choice_answer(text, options, qtype):
     return "".join(sorted(letters)) if letters else text
 
 
+def _blank_ordinal(raw):
+    """“一”/“十二”/“2” → 空序号；认不出返回 None"""
+    raw = (raw or "").strip()
+    if raw.isdigit():
+        return int(raw)
+    if not raw:
+        return None
+    total = section = 0
+    for ch in raw:
+        if ch == "十":
+            total += (section or 1) * 10
+            section = 0
+        elif ch in _BLANK_NUMERALS:
+            section = _BLANK_NUMERALS[ch]
+        else:
+            return None
+    return total + section if (total or section) else None
+
+
+def _fill_answers_in_text(text):
+    """按“第N空：…”抽出答案，返回按空号排好序的 [(序号, 答案)]；
+    文本里没有这种标签就返回 []，让调用方保持原文不动"""
+    text = text or ""
+    marks = list(_BLANK_LABEL_RE.finditer(text))
+    if not marks:
+        return []
+    pairs = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        value = re.sub(r"\s+", " ", text[m.end():end]).strip()
+        value = value.strip(" \t\r\n；;，,、")
+        if value:
+            pairs.append((_blank_ordinal(m.group(1)), value))
+    pairs.sort(key=lambda kv: (kv[0] is None, kv[0] or 0))
+    return pairs
+
+
+def _normalize_fill_text(text):
+    """多空填空答案统一成「答案1；答案2」，去掉“第一空：”这类标签"""
+    text = _tidy_answer(text)
+    pairs = _fill_answers_in_text(text)
+    if pairs:
+        return "；".join(value for _, value in pairs)
+    return text
+
+
 def _extract_answers(container):
     """提取“我的答案 / 正确答案”，兼容多种页面写法：
       1) 经典色块：.colorDeep（我的）/ .colorGreen（正确）
@@ -443,6 +503,43 @@ def _extract_answers(container):
     return my_answer, correct
 
 
+def _extract_fill_answer(container):
+    """填空题专用：抓“正确答案：”后面的“第N空：…”答案。
+    学习通解析页常把答案写成
+        正确答案：
+        第一空：xxx  第二空：yyy
+    标签和答案可能分散在不同节点、也可能没有 colorGreen 类，所以先按整块
+    文本定位“正确答案：”，再到它后面找“第N空：”；标签都找不到时只信
+    colorGreen 色块，绝不把“我的答案”当成正确答案。"""
+    text = container.get_text_br()
+    label = None
+    for m in _RIGHT_ANSWER_SECTION_RE.finditer(text):
+        label = m
+    pairs = []
+    if label is not None:
+        seg = text[label.end():]
+        cut = _ANSWER_SECTION_END_RE.search(seg)
+        if cut:
+            seg = seg[:cut.start()]
+        pairs = _fill_answers_in_text(seg)
+    if not pairs:
+        # 没有“正确答案：”标签：只取 colorGreen 色块（取最外层，避免嵌套重复）
+        colored = []
+        for node in container.find_all():
+            toks = _cls_tokens(node)
+            if not any(t.startswith("colorgreen") for t in toks):
+                continue
+            if set(toks) & _HEADING_TOKENS:
+                continue
+            node_text = node.get_text_br()
+            if not node_text or any(node_text in old for old in colored):
+                continue
+            colored = [old for old in colored if old not in node_text]
+            colored.append(node_text)
+        pairs = _fill_answers_in_text("\n".join(colored))
+    return "；".join(value for _, value in pairs) if pairs else ""
+
+
 def _find_heading_node(container):
     """题干节点：.mark_name / .Zy_TItle 这类标题元素；找不到返回 None"""
     for node in container.find_all():
@@ -464,6 +561,11 @@ def _split_stem_and_options(lines):
         ln = _SPACE_RE.sub(" ", raw).strip()
         if not ln:
             continue
+        if (_RIGHT_ANSWER_SECTION_RE.match(ln)
+                or _ANSWER_SECTION_END_RE.match(ln)
+                or _BLANK_LABEL_RE.match(ln)):
+            # 答案区（正确答案 / 第N空 / 解析）之后的内容不算题干
+            break
         m = _OPTION_LINE_RE.match(ln)
         if m:
             text = "%s. %s" % (m.group(1).translate(_FW_LETTERS),
@@ -593,6 +695,12 @@ def extract_questions(html):
 
         # 答案区：已打开/解析页 → 有答案；未作答页 → 空
         my_answer, correct = _extract_answers(container)
+        # 填空题：答案可能是“正确答案：/ 第一空：xxx 第二空：yyy”这种排版，
+        # 标签和答案常分散在多个节点里，单独再抓一次；没有就保持原答案
+        if qtype == "填空题":
+            my_answer = _normalize_fill_text(my_answer)
+            fill_correct = _extract_fill_answer(container)
+            correct = fill_correct or _normalize_fill_text(correct)
         # 去掉被某些页面包进来的“整串选项”前缀（A. xxB. yyC. zz…）
         my_answer = _strip_options_blob(my_answer, options)
         correct = _strip_options_blob(correct, options)
@@ -1088,6 +1196,8 @@ def format_answer(text, qtype):
     if qtype == "判断题":
         return _normalize_judge_answer(text)
     if qtype == "填空题":
+        # 兼容“第一空：xxx 第二空：yyy”：去掉空标签、按空号排好、用「；」连接
+        text = _normalize_fill_text(text)
         parts = [p.strip() for p in re.split(r"[；;，,、\n]+", text) if p.strip()]
         return "；".join(parts) if len(parts) > 1 else text
     return text
